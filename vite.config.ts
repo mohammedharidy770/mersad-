@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages project site: https://mohammedharidy770.github.io/mersad-/
+    base: '/mersad-/',
     plugins: [
       react(),
       tailwindcss(),
