@@ -1,0 +1,457 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public workspace preferences and custom categories for a MERSAD operator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "preferredLang": {
+          "type": "string",
+          "enum": ["ar", "en"]
+        },
+        "customCategories": {
+          "type": "array",
+          "description": "Up to 25 custom business categories."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredLang", "customCategories", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record containing the operator email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "BusinessLead": {
+      "title": "BusinessLead",
+      "description": "Discovered Egyptian business lead with location, website status, verification, and explainable opportunity score.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dedupeKey": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "nameNormalized": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "governorate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 350
+        },
+        "lat": {
+          "type": "number",
+          "description": "Verified latitude when available, or null."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Verified longitude when available, or null."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "websiteStatus": {
+          "type": "string",
+          "enum": ["verified_website", "no_website", "social_only", "needs_check"]
+        },
+        "socialProfiles": {
+          "type": "array",
+          "description": "Up to 10 verified public social profile URLs."
+        },
+        "sourceProvider": {
+          "type": "string",
+          "enum": ["google_places", "gemini_web_discovery", "manual_entry", "csv_import"]
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "placeId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "rating": {
+          "type": "number"
+        },
+        "userRatingCount": {
+          "type": "number"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["verified", "partially_verified", "unverified"]
+        },
+        "leadStatus": {
+          "type": "string",
+          "enum": ["New", "Under Review", "Qualified", "Not Suitable", "Contacted Manually", "Interested", "Converted", "Archived"]
+        },
+        "opportunityScore": {
+          "type": "number",
+          "description": "Explainable score from 0 to 100."
+        },
+        "opportunityTier": {
+          "type": "string",
+          "enum": ["High potential", "Medium potential", "Low potential", "Needs verification"]
+        },
+        "scoreBreakdown": {
+          "type": "object",
+          "description": "Transparent scoring criteria breakdown and reasons."
+        },
+        "aiAnalysis": {
+          "type": "object",
+          "description": "Structured Gemini analysis distinguishing facts, observations, and assumptions."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 15 custom tags."
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "discoveryJobId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dedupeKey",
+        "name",
+        "nameNormalized",
+        "category",
+        "governorate",
+        "city",
+        "district",
+        "address",
+        "phone",
+        "email",
+        "websiteUrl",
+        "websiteStatus",
+        "socialProfiles",
+        "sourceProvider",
+        "sourceUrl",
+        "placeId",
+        "verificationStatus",
+        "leadStatus",
+        "opportunityScore",
+        "opportunityTier",
+        "scoreBreakdown",
+        "tags",
+        "isFavorite",
+        "discoveryJobId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeadNote": {
+      "title": "LeadNote",
+      "description": "Private operator note on a business lead.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "businessId", "content", "createdAt"]
+    },
+    "LeadStatusHistory": {
+      "title": "LeadStatusHistory",
+      "description": "Immutable audit trail of status, score, or verification changes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "changeType": {
+          "type": "string",
+          "enum": ["status", "score", "verification", "edit", "analysis"]
+        },
+        "previousValue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "newValue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "businessId", "changeType", "previousValue", "newValue", "reason", "createdAt"]
+    },
+    "DiscoveryJob": {
+      "title": "DiscoveryJob",
+      "description": "Batch or single lead discovery search job across Egyptian governorates and categories.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "governorates": {
+          "type": "array",
+          "description": "Up to 27 Egyptian governorates."
+        },
+        "cities": {
+          "type": "array",
+          "description": "Up to 40 selected cities."
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "categories": {
+          "type": "array",
+          "description": "Up to 20 business categories."
+        },
+        "keywords": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "websiteFilter": {
+          "type": "string",
+          "enum": ["all", "no_website", "has_website"]
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google_places", "gemini_web_discovery"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "running", "paused", "completed", "cancelled", "failed"]
+        },
+        "totalDiscovered": {
+          "type": "number"
+        },
+        "duplicatesSkipped": {
+          "type": "number"
+        },
+        "newAdded": {
+          "type": "number"
+        },
+        "batchesCompleted": {
+          "type": "number"
+        },
+        "totalBatches": {
+          "type": "number"
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "governorates",
+        "cities",
+        "district",
+        "categories",
+        "keywords",
+        "websiteFilter",
+        "provider",
+        "status",
+        "totalDiscovered",
+        "duplicatesSkipped",
+        "newAdded",
+        "batchesCompleted",
+        "totalBatches",
+        "errorMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operator action audit log.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Operator profile preferences and custom business categories."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII storage for operator email."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/BusinessLead" },
+      "description": "Discovered Egyptian business leads owned by the operator."
+    },
+    "/businesses/{businessId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LeadNote" },
+      "description": "Private operator notes scoped under a parent business lead."
+    },
+    "/businesses/{businessId}/statusHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/LeadStatusHistory" },
+      "description": "Immutable audit trail of status and score changes under a business lead."
+    },
+    "/discoveryJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/DiscoveryJob" },
+      "description": "Lead discovery search job records and progress metrics."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit log of operator actions."
+    }
+  }
+}

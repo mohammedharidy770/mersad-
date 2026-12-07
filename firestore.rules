@@ -1,0 +1,473 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check endpoint for startup testConnection()
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // Global Security Primitives
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 140));
+    }
+
+    function isValidOwner(data) {
+      return isValidId(data.ownerId) && data.ownerId == request.auth.uid;
+    }
+
+    function isValidWebsiteStatus(status) {
+      return status in ['verified_website', 'no_website', 'social_only', 'needs_check'];
+    }
+
+    function isValidSourceProvider(provider) {
+      return provider in ['google_places', 'gemini_web_discovery', 'manual_entry', 'csv_import'];
+    }
+
+    function isValidVerificationStatus(status) {
+      return status in ['verified', 'partially_verified', 'unverified'];
+    }
+
+    function isValidLeadStatus(status) {
+      return status in [
+        'New',
+        'Under Review',
+        'Qualified',
+        'Not Suitable',
+        'Contacted Manually',
+        'Interested',
+        'Converted',
+        'Archived'
+      ];
+    }
+
+    function isValidOpportunityTier(tier) {
+      return tier in ['High potential', 'Medium potential', 'Low potential', 'Needs verification'];
+    }
+
+    function isValidJobStatus(status) {
+      return status in ['queued', 'running', 'paused', 'completed', 'cancelled', 'failed'];
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredLang', 'customCategories', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredLang', 'customCategories', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 120)
+        && data.preferredLang in ['ar', 'en']
+        && isValidStringList(data.customCategories, 25)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.email, 3, 180)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScoreBreakdown(sb) {
+      return sb is map
+        && sb.keys().hasAll([
+          'websiteAvailability',
+          'websiteQuality',
+          'digitalPresence',
+          'businessRelevance',
+          'webDevSuitability',
+          'dataCompleteness',
+          'verificationConfidence',
+          'reasons',
+          'manualOverride',
+          'overrideNote'
+        ])
+        && sb.keys().hasOnly([
+          'websiteAvailability',
+          'websiteQuality',
+          'digitalPresence',
+          'businessRelevance',
+          'webDevSuitability',
+          'dataCompleteness',
+          'verificationConfidence',
+          'reasons',
+          'manualOverride',
+          'overrideNote'
+        ])
+        && sb.websiteAvailability is number && sb.websiteAvailability >= 0 && sb.websiteAvailability <= 25
+        && sb.websiteQuality is number && sb.websiteQuality >= 0 && sb.websiteQuality <= 15
+        && sb.digitalPresence is number && sb.digitalPresence >= 0 && sb.digitalPresence <= 15
+        && sb.businessRelevance is number && sb.businessRelevance >= 0 && sb.businessRelevance <= 15
+        && sb.webDevSuitability is number && sb.webDevSuitability >= 0 && sb.webDevSuitability <= 10
+        && sb.dataCompleteness is number && sb.dataCompleteness >= 0 && sb.dataCompleteness <= 10
+        && sb.verificationConfidence is number && sb.verificationConfidence >= 0 && sb.verificationConfidence <= 10
+        && isValidStringList(sb.reasons, 15)
+        && sb.manualOverride is bool
+        && isValidString(sb.overrideNote, 0, 500);
+    }
+
+    function isValidAiAnalysis(ai) {
+      return ai == null || (
+        ai is map
+        && ai.keys().hasAll([
+          'businessSummary',
+          'websiteStatusAssessment',
+          'digitalPresenceAdequacy',
+          'recommendedServices',
+          'opportunityExplanation',
+          'whyWebsiteNeeded',
+          'missingInformation',
+          'confidenceLevel',
+          'verifiedFacts',
+          'aiObservations',
+          'unverifiedAssumptions',
+          'analyzedAt'
+        ])
+        && ai.keys().hasOnly([
+          'businessSummary',
+          'websiteStatusAssessment',
+          'digitalPresenceAdequacy',
+          'recommendedServices',
+          'opportunityExplanation',
+          'whyWebsiteNeeded',
+          'missingInformation',
+          'confidenceLevel',
+          'verifiedFacts',
+          'aiObservations',
+          'unverifiedAssumptions',
+          'analyzedAt'
+        ])
+        && isValidString(ai.businessSummary, 1, 1500)
+        && isValidString(ai.websiteStatusAssessment, 1, 1000)
+        && isValidString(ai.digitalPresenceAdequacy, 1, 1000)
+        && isValidStringList(ai.recommendedServices, 12)
+        && isValidString(ai.opportunityExplanation, 1, 1500)
+        && isValidString(ai.whyWebsiteNeeded, 1, 1500)
+        && isValidStringList(ai.missingInformation, 12)
+        && ai.confidenceLevel in ['high', 'medium', 'low']
+        && isValidStringList(ai.verifiedFacts, 15)
+        && isValidStringList(ai.aiObservations, 15)
+        && isValidStringList(ai.unverifiedAssumptions, 15)
+        && isValidString(ai.analyzedAt, 4, 60)
+      );
+    }
+
+    function isValidBusinessLead(data) {
+      return data.keys().hasAll([
+          'ownerId', 'dedupeKey', 'name', 'nameNormalized', 'category',
+          'governorate', 'city', 'district', 'address', 'lat', 'lng',
+          'phone', 'email', 'websiteUrl', 'websiteStatus', 'socialProfiles',
+          'sourceProvider', 'sourceUrl', 'placeId', 'rating', 'userRatingCount',
+          'verificationStatus', 'leadStatus', 'opportunityScore', 'opportunityTier',
+          'scoreBreakdown', 'aiAnalysis', 'tags', 'isFavorite', 'discoveryJobId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dedupeKey', 'name', 'nameNormalized', 'category',
+          'governorate', 'city', 'district', 'address', 'lat', 'lng',
+          'phone', 'email', 'websiteUrl', 'websiteStatus', 'socialProfiles',
+          'sourceProvider', 'sourceUrl', 'placeId', 'rating', 'userRatingCount',
+          'verificationStatus', 'leadStatus', 'opportunityScore', 'opportunityTier',
+          'scoreBreakdown', 'aiAnalysis', 'tags', 'isFavorite', 'discoveryJobId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidOwner(data)
+        && isValidString(data.dedupeKey, 2, 240)
+        && isValidString(data.name, 1, 200)
+        && isValidString(data.nameNormalized, 1, 200)
+        && isValidString(data.category, 1, 100)
+        && isValidString(data.governorate, 1, 60)
+        && isValidString(data.city, 0, 100)
+        && isValidString(data.district, 0, 100)
+        && isValidString(data.address, 0, 350)
+        && (data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && isValidString(data.phone, 0, 60)
+        && isValidString(data.email, 0, 160)
+        && isValidString(data.websiteUrl, 0, 500)
+        && isValidWebsiteStatus(data.websiteStatus)
+        && isValidStringList(data.socialProfiles, 10)
+        && isValidSourceProvider(data.sourceProvider)
+        && isValidString(data.sourceUrl, 0, 600)
+        && isValidString(data.placeId, 0, 200)
+        && (data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (data.userRatingCount == null || (data.userRatingCount is number && data.userRatingCount >= 0))
+        && isValidVerificationStatus(data.verificationStatus)
+        && isValidLeadStatus(data.leadStatus)
+        && data.opportunityScore is number && data.opportunityScore >= 0 && data.opportunityScore <= 100
+        && isValidOpportunityTier(data.opportunityTier)
+        && isValidScoreBreakdown(data.scoreBreakdown)
+        && isValidAiAnalysis(data.aiAnalysis)
+        && isValidStringList(data.tags, 15)
+        && data.isFavorite is bool
+        && isValidString(data.discoveryJobId, 0, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeadNote(data, businessId) {
+      return data.keys().hasAll(['ownerId', 'businessId', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'businessId', 'content', 'createdAt'])
+        && isValidOwner(data)
+        && isValidId(data.businessId)
+        && data.businessId == businessId
+        && isValidString(data.content, 1, 2000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeadStatusHistory(data, businessId) {
+      return data.keys().hasAll(['ownerId', 'businessId', 'changeType', 'previousValue', 'newValue', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'businessId', 'changeType', 'previousValue', 'newValue', 'reason', 'createdAt'])
+        && isValidOwner(data)
+        && isValidId(data.businessId)
+        && data.businessId == businessId
+        && data.changeType in ['status', 'score', 'verification', 'edit', 'analysis']
+        && isValidString(data.previousValue, 0, 200)
+        && isValidString(data.newValue, 0, 200)
+        && isValidString(data.reason, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDiscoveryJob(data) {
+      return data.keys().hasAll([
+          'ownerId', 'governorates', 'cities', 'district', 'categories',
+          'keywords', 'websiteFilter', 'provider', 'status', 'totalDiscovered',
+          'duplicatesSkipped', 'newAdded', 'batchesCompleted', 'totalBatches',
+          'errorMessage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'governorates', 'cities', 'district', 'categories',
+          'keywords', 'websiteFilter', 'provider', 'status', 'totalDiscovered',
+          'duplicatesSkipped', 'newAdded', 'batchesCompleted', 'totalBatches',
+          'errorMessage', 'createdAt', 'updatedAt'
+        ])
+        && isValidOwner(data)
+        && isValidStringList(data.governorates, 27)
+        && isValidStringList(data.cities, 40)
+        && isValidString(data.district, 0, 100)
+        && isValidStringList(data.categories, 20)
+        && isValidString(data.keywords, 0, 200)
+        && data.websiteFilter in ['all', 'no_website', 'has_website']
+        && data.provider in ['google_places', 'gemini_web_discovery']
+        && isValidJobStatus(data.status)
+        && data.totalDiscovered is number && data.totalDiscovered >= 0
+        && data.duplicatesSkipped is number && data.duplicatesSkipped >= 0
+        && data.newAdded is number && data.newAdded >= 0
+        && data.batchesCompleted is number && data.batchesCompleted >= 0
+        && data.totalBatches is number && data.totalBatches >= 1
+        && isValidString(data.errorMessage, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidOwner(data)
+        && isValidString(data.action, 1, 80)
+        && isValidString(data.targetType, 1, 60)
+        && isValidString(data.targetId, 0, 128)
+        && isValidString(data.summary, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+
+    // Operator profiles (non-PII preferences)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLang', 'customCategories', 'updatedAt']);
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && docId == 'info' && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'info'
+          && request.auth.uid == userId
+          && isValidUserPrivateInfo(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'info'
+          && request.auth.uid == userId
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Discovered Egyptian business leads
+    match /businesses/{businessId} {
+      allow get: if isVerifiedUser() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusinessLead(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(businessId)
+        && existing().ownerId == request.auth.uid
+        && isValidBusinessLead(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle favorite or update tags
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'tags', 'updatedAt']) ||
+          // Action: Update workflow status or verification status
+          incoming().diff(existing()).affectedKeys().hasOnly(['leadStatus', 'verificationStatus', 'updatedAt']) ||
+          // Action: Update opportunity score / breakdown
+          incoming().diff(existing()).affectedKeys().hasOnly(['opportunityScore', 'opportunityTier', 'scoreBreakdown', 'updatedAt']) ||
+          // Action: Store structured Gemini AI analysis
+          incoming().diff(existing()).affectedKeys().hasOnly(['aiAnalysis', 'updatedAt']) ||
+          // Action: Edit business contact, website, or location details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'nameNormalized', 'dedupeKey', 'category',
+            'governorate', 'city', 'district', 'address', 'lat', 'lng',
+            'phone', 'email', 'websiteUrl', 'websiteStatus', 'socialProfiles',
+            'verificationStatus', 'opportunityScore', 'opportunityTier', 'scoreBreakdown',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+
+      // Subcollection: Private Notes (Master Gate verifies parent ownership)
+      match /notes/{noteId} {
+        allow get: if isVerifiedUser()
+          && isValidId(businessId)
+          && isValidId(noteId)
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow list: if isVerifiedUser()
+          && isValidId(businessId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(businessId)
+          && isValidId(noteId)
+          && isValidLeadNote(incoming(), businessId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(businessId)
+          && isValidId(noteId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+      }
+
+      // Subcollection: Immutable Status & Score Audit History
+      match /statusHistory/{historyId} {
+        allow get: if isVerifiedUser()
+          && isValidId(businessId)
+          && isValidId(historyId)
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow list: if isVerifiedUser()
+          && isValidId(businessId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(businessId)
+          && isValidId(historyId)
+          && isValidLeadStatusHistory(incoming(), businessId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Discovery Search Jobs
+    match /discoveryJobs/{jobId} {
+      allow get: if isVerifiedUser() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidDiscoveryJob(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && !(existing().status in ['completed', 'cancelled', 'failed'])
+        && isValidDiscoveryJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'totalDiscovered', 'duplicatesSkipped', 'newAdded',
+          'batchesCompleted', 'totalBatches', 'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Immutable Operator Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

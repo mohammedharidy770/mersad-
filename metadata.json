@@ -1,0 +1,6 @@
+{
+  "name": "MERSAD",
+  "description": "مِرْصَاد — منصة ذكاء الأعمال واكتشاف الفرص التجارية في مصر | AI-powered Business Intelligence & Lead Discovery Platform across Egypt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
